@@ -3,15 +3,15 @@
 // O "app shell" (HTML, manifesto, ícones) é pré-cacheado na instalação.
 // CDNs (Tailwind, Chart.js) são cacheados na primeira vez que carregam online.
 
-const CACHE = 'wealthflow-v7';
+const CACHE = 'wealthflow-v8';
 
 const APP_SHELL = [
   './',
   'index.html',
   'manifest.webmanifest',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/icon-180.png'
+  'icon-192.png',
+  'icon-512.png',
+  'icon-180.png'
 ];
 
 // Instala e pré-cacheia o app shell
@@ -33,6 +33,9 @@ self.addEventListener('activate', event => {
 // Responde do cache primeiro; busca na rede em paralelo e atualiza o cache
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  // dados bancários nunca passam pelo cache: só o próprio app e as bibliotecas
+  const host = new URL(event.request.url).host;
+  if (![self.location.host, 'cdn.tailwindcss.com', 'cdn.jsdelivr.net'].includes(host)) return;
 
   event.respondWith(
     caches.match(event.request).then(cacheado => {

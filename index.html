@@ -8,7 +8,7 @@
     <!-- PWA -->
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#111827">
-    <link rel="apple-touch-icon" href="icons/icon-180.png">
+    <link rel="apple-touch-icon" href="icon-180.png">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -56,7 +56,7 @@
                 </nav>
             </div>
             <div class="pt-6 border-t border-gray-700 text-xs text-gray-500 text-center">
-                Dados importados localmente (OFX/CSV)
+                Dados guardados neste aparelho
             </div>
         </aside>
 
@@ -66,7 +66,7 @@
             <header class="flex flex-col md:flex-row md:items-center md:justify-between border-b border-gray-800 pb-4">
                 <div>
                     <h2 class="text-2xl font-bold">Consolidação Patrimonial</h2>
-                    <p class="text-sm text-gray-400">Importe os extratos dos seus bancos para atualizar o painel.</p>
+                    <p class="text-sm text-gray-400">Seus bancos e cartões, atualizados ao abrir o app.</p>
                 </div>
                 <div class="mt-4 md:mt-0 flex items-center gap-2">
                     <button id="btnOcultar" title="Ocultar/mostrar valores"
@@ -79,17 +79,37 @@
                     </button>
                     <div class="bg-gray-800 px-4 py-2 rounded-lg border border-gray-700 text-sm flex items-center space-x-2">
                         <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
-                        <span>Processamento 100% local</span>
+                        <span id="syncSelo">Sincronização desligada</span>
                     </div>
                 </div>
             </header>
 
-            <!-- PAINEL DE IMPORTAÇÃO -->
+            <!-- SINCRONIZAÇÃO -->
             <section class="bg-gray-800 p-6 rounded-xl border border-emerald-500/30">
-                <div class="flex items-center space-x-2 mb-4">
-                    <span class="text-lg">📥</span>
-                    <h3 class="text-base font-bold text-emerald-400">Importar Extrato</h3>
+                <div class="flex items-center justify-between gap-3">
+                    <h3 class="text-base font-bold text-emerald-400">🔄 Sincronização automática</h3>
+                    <button id="btnSync" class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition rounded-lg px-4 py-2 text-sm font-medium">Atualizar</button>
                 </div>
+                <p id="syncStatus" class="text-xs text-gray-400 mt-3" style="white-space:pre-line">Conecte seus bancos para parar de importar extratos.</p>
+                <details id="syncConfig" class="mt-3">
+                    <summary class="cursor-pointer text-xs text-gray-400 select-none">Configurar conexão</summary>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 items-end">
+                        <div>
+                            <label for="syncUrl" class="block text-xs text-gray-400 mb-1">Endereço do servidor</label>
+                            <input id="syncUrl" type="url" autocapitalize="off" placeholder="https://wealthflow-sync.seu-nome.workers.dev" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-sm outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label for="syncToken" class="block text-xs text-gray-400 mb-1">Código de acesso (APP_TOKEN)</label>
+                            <input id="syncToken" type="password" autocomplete="off" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-sm outline-none focus:border-emerald-500">
+                        </div>
+                        <button id="btnSalvarSync" class="w-full bg-emerald-600 hover:bg-emerald-500 transition rounded-lg p-2.5 text-sm font-medium">Salvar e sincronizar</button>
+                    </div>
+                </details>
+            </section>
+
+            <!-- PAINEL DE IMPORTAÇÃO -->
+            <details class="bg-gray-800 p-6 rounded-xl border border-gray-700">
+                <summary class="cursor-pointer text-sm font-semibold text-gray-300 select-none mb-4">📥 Importar extrato por arquivo</summary>
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                     <div>
                         <label class="block text-xs text-gray-400 mb-1 uppercase font-semibold">Banco</label>
@@ -118,7 +138,7 @@
                 <p id="impStatus" class="text-xs text-gray-400 mt-3">
                     Dica: no app do banco, procure "exportar extrato" no formato OFX. O saldo atual é opcional — se não preencher, é estimado pelo arquivo.
                 </p>
-            </section>
+            </details>
 
             <!-- Filtro de Período -->
             <section class="flex items-center justify-end gap-2">
@@ -224,7 +244,7 @@
             <!-- Tabela + Backup -->
             <section class="bg-gray-800 p-6 rounded-xl border border-gray-700">
                 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
-                    <h3 class="text-sm font-semibold text-gray-300">Últimos Lançamentos Importados</h3>
+                    <h3 class="text-sm font-semibold text-gray-300">Últimos Lançamentos</h3>
                     <div class="flex items-center gap-3 text-xs">
                         <button id="btnExportar" class="text-emerald-400 hover:text-emerald-300 transition">⬇ Exportar dados</button>
                         <label class="text-blue-400 hover:text-blue-300 transition cursor-pointer">⬆ Importar backup
@@ -245,7 +265,7 @@
                             </tr>
                         </thead>
                         <tbody id="tabelaLancamentos">
-                            <tr><td colspan="5" class="py-6 text-center text-gray-600">Nenhum lançamento ainda. Importe um extrato acima.</td></tr>
+                            <tr><td colspan="5" class="py-6 text-center text-gray-600">Nenhum lançamento ainda. Conecte seus bancos ou importe um extrato.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -261,6 +281,11 @@
         { nome: 'Santander',   cor: '#CC0000' },
         { nome: 'Banco Inter', cor: '#FF7A00' },
     ];
+
+    function listaBancos() {
+        const extras = Object.keys(state.bancos).filter(n => !BANCOS.some(b => b.nome === n));
+        return BANCOS.concat(extras.map(nome => ({ nome, cor: '#8B5CF6' })));
+    }
 
     function estadoInicial() {
         const s = { bancos: {}, txns: [], manual: { invest: [40, 20, 15, 25], smiles: 142300 } };
@@ -302,6 +327,8 @@
         return { y: +d.slice(0, 4), m: +d.slice(4, 6), d: +d.slice(6, 8) };
     }
 
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
     function fmtData(dt) {
         if (!dt) return '—';
         const p = n => String(n).padStart(2, '0');
@@ -322,14 +349,15 @@
         'Mercado': '#10B981', 'Alimentação': '#F59E0B', 'Transporte': '#3B82F6',
         'Moradia/Contas': '#8B5CF6', 'Saúde': '#EC4899', 'Lazer/Assinaturas': '#06B6D4',
         'Compras': '#6366F1', 'Seguros': '#F97316', 'Transferências': '#9CA3AF',
-        'Tarifas/Juros': '#EF4444', 'Outros': '#64748B'
+        'Tarifas/Juros': '#EF4444', 'Educação': '#14B8A6', 'Impostos': '#B45309', 'Viagem': '#0EA5E9',
+        'Investimentos': '#22C55E', 'Movimentação interna': '#475569', 'Outros': '#64748B'
     };
 
     const REGRAS = [
         // Alimentação — inclui abreviações comuns do Itaú (PAD=padaria, SACOL=sacolão, etc.)
         [/ifood|rappi|aiqfome|uber\s?eats|restaur|lanchon|pizz|burger|mc\s?donal|bobs|subway|starbucks|cafeter|padaria|\bbar\b|delivery|habib|PAD |SACOL|LANCHE|SNACK|ACOUGUE|ACOU|BISTRO|BOTECO|SUSHI|CHURRASCO/i, 'Alimentação'],
         // Mercado
-        [/mercado|supermerc|atacad|hortifr|açougue|carrefour|pao de acucar|pão de açúcar|assa[ií]|\bextra\b|\bbig\b|\bsams\b|makro|\bdia\b|FRUTA|FEIRA|HORTIFRUT/i, 'Mercado'],
+        [/mercado(?!\s?livre|\s?pago)|supermerc|atacad|hortifr|açougue|carrefour|pao de acucar|pão de açúcar|assa[ií]|\bextra\b|\bbig\b|\bsams\b|makro|\bdia\b|FRUTA|FEIRA|HORTIFRUT/i, 'Mercado'],
         // Transporte
         [/\buber\b|\b99\b|99app|posto|combust|gasolin|ipiranga|shell|petrobras|estacion|metr[oô]|pedagio|pedágio|onibus|ônibus|latam|\bgol\b|\bazul\b|passagem|bilhete|AUTO PAN|RODOA/i, 'Transporte'],
         // Moradia/Contas — inclui ELETROPAULO, CLARO, débitos automáticos (DA)
@@ -347,6 +375,37 @@
         // Tarifas/Juros — apenas cobranças bancárias reais: juros, IOF, tarifas, anuidades, multas
         [/\btarifa\b|juros|\biof\b|anuidade|multa|encargo|\btaxa\b|LIMITE DA CONTA/i, 'Tarifas/Juros'],
     ];
+
+    // Categorias da Pluggy -> categorias do app
+    const MAPA_PLUGGY = [
+        [/same person|credit card payment/i, 'Movimentação interna'],
+        [/invest|fixed income|mutual fund|variable income/i, 'Investimentos'],
+        [/grocer/i, 'Mercado'],
+        [/food|eating|restaurant/i, 'Alimentação'],
+        [/insurance/i, 'Seguros'],
+        [/travel|airport|airline|accommodation|mileage/i, 'Viagem'],
+        [/transportation|taxi|gas station|parking|toll|automotive|vehicle|car rental|bicycle/i, 'Transporte'],
+        [/housing|rent|utilit|water|electricity|^gas$|telecom|internet|mobile/i, 'Moradia/Contas'],
+        [/health|pharmac|dentist|hospital|optometr/i, 'Saúde'],
+        [/gym|wellness|streaming|gaming|ticket|digital service|leisure|entertainment/i, 'Lazer/Assinaturas'],
+        [/shopping|clothing|electronics|pet suppl|houseware/i, 'Compras'],
+        [/education|school|university|course|bookstore/i, 'Educação'],
+        [/\bfee|interest|overdraft/i, 'Tarifas/Juros'],
+        [/tax/i, 'Impostos'],
+        [/transfer/i, 'Transferências'],
+    ];
+    // Não são gasto nem renda: contar esses valores duplicaria os totais
+    const NEUTRAS = new Set(['Movimentação interna', 'Investimentos']);
+    const contaNoTotal = t => !t.interno && !NEUTRAS.has(t.cat);
+
+    function categoriaDe(t) {
+        const aprendida = (state.regras || {})[normalizaMemo(t.memo)];
+        if (aprendida) return aprendida;
+        const doBanco = (MAPA_PLUGGY.find(([re]) => re.test(t.catBanco || '')) || [])[1];
+        if (NEUTRAS.has(doBanco)) return doBanco;
+        const doTexto = categoriza(t.memo);
+        return (doTexto === 'Outros' || doTexto === 'Transferências') ? (doBanco || doTexto) : doTexto;
+    }
 
     function categoriza(memo) {
         const m = (memo || '').toLowerCase();
@@ -430,7 +489,7 @@
     // ====================== ANÁLISE ======================
     function gastosPorCategoria(txns) {
         const por = {};
-        txns.filter(t => t.amount < 0).forEach(t => {
+        txns.filter(t => t.amount < 0 && contaNoTotal(t)).forEach(t => {
             const c = t.cat || categoriza(t.memo);
             por[c] = (por[c] || 0) + Math.abs(t.amount);
         });
@@ -439,7 +498,7 @@
 
     function detectaRecorrentes(txns) {
         const grupos = {};
-        txns.filter(t => t.amount < 0 && t.date).forEach(t => {
+        txns.filter(t => t.amount < 0 && t.date && contaNoTotal(t)).forEach(t => {
             const k = normalizaMemo(t.memo);
             if (!k) return;
             (grupos[k] = grupos[k] || []).push(t);
@@ -469,7 +528,7 @@
     }
 
     function geraConselhos(escopo, periodoTexto) {
-        const gastos = escopo.filter(t => t.amount < 0);
+        const gastos = escopo.filter(t => t.amount < 0 && contaNoTotal(t));
         const total = gastos.reduce((s, t) => s + Math.abs(t.amount), 0);
         if (total <= 0) return [];
 
@@ -563,8 +622,8 @@
         const periodoTexto = kSel ? `em ${rotuloMes(kSel)}` : 'no total';
 
         // cards
-        const totalSaldo = BANCOS.reduce((s, b) => s + state.bancos[b.nome].saldo, 0);
-        const gastosEscopo = escopo.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+        const totalSaldo = listaBancos().reduce((s, b) => s + state.bancos[b.nome].saldo, 0);
+        const gastosEscopo = escopo.filter(t => t.amount < 0 && contaNoTotal(t)).reduce((s, t) => s + Math.abs(t.amount), 0);
         document.getElementById('cardSaldos').textContent = brl.format(totalSaldo);
         document.getElementById('cardGastos').textContent = brl.format(gastosEscopo);
         document.getElementById('lblGastos').textContent = kSel ? 'Gastos no Mês' : 'Gastos (Total)';
@@ -572,7 +631,10 @@
         document.getElementById('cardSmiles').innerHTML = Number(state.manual.smiles || 0).toLocaleString('pt-BR') + ' <span class="text-xs font-normal">milhas</span>';
 
         // saldos por banco (sempre o saldo atual, independe do período)
-        bancosChart.data.datasets[0].data = BANCOS.map(b => state.bancos[b.nome].saldo);
+        const bs = listaBancos();
+        bancosChart.data.labels = bs.map(b => b.nome);
+        bancosChart.data.datasets[0].data = bs.map(b => state.bancos[b.nome].saldo);
+        bancosChart.data.datasets[0].backgroundColor = bs.map(b => b.cor);
         bancosChart.update();
 
         // categorias do período — legenda com % e valor
@@ -589,7 +651,7 @@
 
         // evolução mensal agrupada: entradas (verde) e saídas (vermelho)
         const porMesE = {}, porMesS = {};
-        state.txns.filter(t => t.date).forEach(t => {
+        state.txns.filter(t => t.date && contaNoTotal(t)).forEach(t => {
             const c = chaveMes(t.date);
             if (t.amount > 0) porMesE[c] = (porMesE[c] || 0) + t.amount;
             else              porMesS[c] = (porMesS[c] || 0) + Math.abs(t.amount);
@@ -617,7 +679,7 @@
             cont.innerHTML = tips.map(t =>
                 `<div class="p-3 bg-gray-900/50 rounded-lg border border-gray-700">
                     <span class="font-bold ${t.cor} block mb-1">${t.titulo}</span>
-                    <span class="text-gray-300">${t.txt}</span>
+                    <span class="text-gray-300">${esc(t.txt)}</span>
                 </div>`).join('');
         }
 
@@ -634,12 +696,12 @@
             tbody.innerHTML = ordenados.map(t => {
                 const cor = t.amount < 0 ? 'text-red-400' : 'text-emerald-400';
                 const cat = t.cat || categoriza(t.memo);
-                const desc = (t.memo || '').replace(/</g, '&lt;').slice(0, 50);
+                const desc = esc((t.memo || '').slice(0, 50));
                 return `<tr class="border-b border-gray-800/60">
                     <td class="py-2.5 pr-4 text-gray-400 whitespace-nowrap">${fmtData(t.date)}</td>
-                    <td class="py-2.5 pr-4 text-gray-300 whitespace-nowrap">${t.banco}</td>
+                    <td class="py-2.5 pr-4 text-gray-300 whitespace-nowrap">${esc(t.banco)}${t.cartao ? ' 💳' : ''}</td>
                     <td class="py-2.5 pr-4 text-gray-300">${desc}</td>
-                    <td class="py-2.5 pr-4"><span class="text-xs px-2 py-0.5 rounded-full" style="background:${(CAT_CORES[cat]||'#64748B')}22;color:${CAT_CORES[cat]||'#94A3B8'}">${cat}</span></td>
+                    <td class="py-2.5 pr-4"><select data-memo="${esc(t.memo)}" aria-label="Categoria" class="text-xs px-2 py-1 rounded-full outline-none" style="background:${(CAT_CORES[cat]||'#64748B')}22;color:${CAT_CORES[cat]||'#94A3B8'}">${Object.keys(CAT_CORES).map(c => `<option${c === cat ? ' selected' : ''}>${c}</option>`).join('')}</select></td>
                     <td class="py-2.5 text-right font-medium ${cor} whitespace-nowrap"
                         data-valor="${brl.format(t.amount)}">${oculto ? '••••••' : brl.format(t.amount)}</td>
                 </tr>`;
@@ -665,13 +727,16 @@
         const reader = new FileReader();
         reader.onload = e => {
             try {
-                const texto = e.target.result;
+                let texto;
+                try { texto = new TextDecoder('utf-8', { fatal: true }).decode(e.target.result); }
+                catch (_) { texto = new TextDecoder('iso-8859-1').decode(e.target.result); }
                 const ehOFX = /\.ofx$/i.test(arquivo.name) || /<OFX>|<STMTTRN>/i.test(texto);
                 const { txns, saldo } = ehOFX ? parseOFX(texto) : parseCSV(texto);
                 if (!txns.length && saldo == null) { status('Não encontrei lançamentos. Confira se é um extrato OFX/CSV válido.', true); return; }
 
-                txns.forEach(t => { t.banco = banco; t.cat = categoriza(t.memo); });
-                state.txns = state.txns.filter(t => t.banco !== banco).concat(txns);
+                txns.forEach(t => { t.banco = banco; t.cat = categoriaDe(t); });
+                const novos = somenteNovos(txns);
+                state.txns = state.txns.concat(novos);
 
                 let saldoFinal;
                 if (saldoManual !== '') saldoFinal = parseFloat(saldoManual);
@@ -679,16 +744,144 @@
                 else saldoFinal = txns.reduce((s, t) => s + t.amount, 0);
 
                 const k = mesMaisRecente(txns);
-                const gastosMes = txns.filter(t => t.date && chaveMes(t.date) === k && t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
-                state.bancos[banco] = { saldo: saldoFinal, gastos: gastosMes, count: txns.length };
+                const gastosMes = txns.filter(t => t.date && chaveMes(t.date) === k && t.amount < 0 && contaNoTotal(t)).reduce((s, t) => s + Math.abs(t.amount), 0);
+                state.bancos[banco] = { saldo: saldoFinal, gastos: gastosMes, count: state.txns.filter(t => t.banco === banco).length };
 
                 Store.save(); refresh();
                 inputArq.value = ''; document.getElementById('impSaldo').value = '';
-                status(`${banco}: ${txns.length} lançamentos • saldo ${brl.format(saldoFinal)} • gastos no mês ${brl.format(gastosMes)}.`);
+                status(`${banco}: ${novos.length} lançamentos novos de ${txns.length} • saldo ${brl.format(saldoFinal)} • gastos no mês ${brl.format(gastosMes)}.`);
             } catch (err) { status('Erro ao ler o arquivo: ' + err.message, true); }
         };
         reader.onerror = () => status('Não consegui ler o arquivo.', true);
-        reader.readAsText(arquivo, 'ISO-8859-1');
+        reader.readAsArrayBuffer(arquivo);
+    }
+
+    // Guarda o histórico: só acrescenta o que ainda não existe.
+    // Duas compras iguais no mesmo dia dentro do arquivo continuam sendo duas.
+    function somenteNovos(txns) {
+        const usados = new Set();
+        return txns.filter(n => {
+            const i = state.txns.findIndex((t, j) => !usados.has(j) && t.banco === n.banco && mesmoLancamento(t, n));
+            if (i < 0) return true;
+            usados.add(i);
+            return false;
+        });
+    }
+    const diaNum = d => Date.UTC(d.y, d.m - 1, d.d) / 864e5;
+    function mesmoLancamento(a, b) {
+        if (Math.abs(a.amount - b.amount) > 0.004) return false;
+        if (!a.date || !b.date) return !a.date && !b.date && a.memo === b.memo;
+        const dif = Math.abs(diaNum(a.date) - diaNum(b.date));
+        // entre arquivo e banco o texto muda e a data pode variar 1 dia
+        return (!!a.id !== !!b.id) ? dif <= 1 : dif === 0 && a.memo === b.memo;
+    }
+
+    // ====================== SINCRONIZAÇÃO ======================
+    const SYNC_KEY = 'wf_sync'; // fica fora do backup de propósito
+    const SYNC_INTERVALO = 6 * 3600 * 1000;
+    let sincronizando = false;
+
+    function syncCfg() { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } }
+    function syncMsg(msg, erro = false) {
+        const el = document.getElementById('syncStatus');
+        el.textContent = msg;
+        el.className = 'text-xs mt-3 ' + (erro ? 'text-red-400' : 'text-gray-400');
+    }
+    function syncSelo() {
+        const u = state.ultimaSync;
+        document.getElementById('syncSelo').textContent = !syncCfg().url ? 'Sincronização desligada'
+            : u ? 'Atualizado ' + new Date(u).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+            : 'Aguardando 1ª sincronização';
+    }
+
+    function aplicaSync(r) {
+        const hojeD = new Date();
+        const hoje = Date.UTC(hojeD.getFullYear(), hojeD.getMonth(), hojeD.getDate()) / 864e5;
+        const novos = r.txns.map(t => { const [y, m, d] = t.date.split('-').map(Number); return { ...t, date: { y, m, d } }; })
+            .filter(t => diaNum(t.date) <= hoje); // agendamentos e parcelas futuras ficam de fora
+        const [fy, fm, fd] = r.from.split('-').map(Number);
+        const ini = diaNum({ y: fy, m: fm, d: fd });
+        const antes = new Set(state.txns.filter(t => t.id).map(t => t.id));
+        const ids = new Set(novos.map(t => t.id));
+        const completas = new Set(r.contas.filter(c => c.completa).map(c => c.id));
+
+        // contas lidas por inteiro são refeitas no período; as demais só recebem acréscimos
+        let resto = state.txns.filter(t => !t.id || (!ids.has(t.id) && !(completas.has(t.contaId) && diaNum(t.date) >= ini)));
+        // remove a cópia que veio de arquivo quando o banco traz o mesmo lançamento
+        const usados = new Set();
+        resto = resto.filter(t => {
+            if (t.id) return true;
+            const n = novos.find(x => !usados.has(x.id) && x.banco === t.banco && mesmoLancamento(t, x));
+            if (n) usados.add(n.id);
+            return !n;
+        });
+        state.txns = resto.concat(novos);
+
+        const saldos = {};
+        r.contas.filter(c => !c.cartao).forEach(c => { saldos[c.banco] = (saldos[c.banco] || 0) + c.saldo; });
+        r.contas.forEach(c => { if (!state.bancos[c.banco]) state.bancos[c.banco] = { saldo: 0, gastos: 0, count: 0 }; });
+        Object.keys(saldos).forEach(b => { state.bancos[b].saldo = saldos[b]; });
+        reclassifica();
+        return novos.filter(t => !antes.has(t.id)).length;
+    }
+
+    function reclassifica() {
+        state.txns.forEach(t => { t.cat = categoriaDe(t); t.interno = false; });
+        // Pagamento de fatura: as compras do cartão já contam, então o pagamento não pode contar de novo.
+        // Só é ignorado na conta quando o mesmo valor aparece como pagamento em um cartão conectado.
+        const pagos = state.txns.filter(t => t.cartao && t.amount > 0 && /credit card payment/i.test(t.catBanco + '') || (t.cartao && t.amount > 0 && /pagamento|pagto|\bpgto\b/i.test(t.memo)));
+        pagos.forEach(p => { p.interno = true; p.cat = 'Movimentação interna'; });
+        const usados = new Set();
+        state.txns.filter(t => !t.cartao && t.amount < 0 && t.date).forEach(t => {
+            const p = pagos.find(x => !usados.has(x) && Math.abs(x.amount + t.amount) < 0.005 && Math.abs(diaNum(x.date) - diaNum(t.date)) <= 5);
+            if (p) { usados.add(p); t.interno = true; t.cat = 'Movimentação interna'; }
+            else if (/credit card payment/i.test(t.catBanco || '') && !(state.regras || {})[normalizaMemo(t.memo)]) t.cat = 'Transferências';
+        });
+    }
+
+    async function sincronizar(forcar = false) {
+        const cfg = syncCfg();
+        if (!cfg.url || !cfg.token) { if (forcar) { syncMsg('Preencha o endereço e o código de acesso primeiro.', true); document.getElementById('syncConfig').open = true; } return; }
+        if (sincronizando || (!forcar && state.ultimaSync && Date.now() - state.ultimaSync < SYNC_INTERVALO)) return;
+        sincronizando = true;
+        const btn = document.getElementById('btnSync');
+        btn.disabled = true; syncMsg('Buscando seus lançamentos…');
+        try {
+            // 1ª vez: 12 meses. Depois: desde a última leitura, com 45 dias de folga.
+            const base = state.ultimaSync ? state.ultimaSync - 45 * 864e5 : Date.now() - 365 * 864e5;
+            const from = new Date(base).toISOString().slice(0, 10);
+            const resp = await fetch(cfg.url + '/sync?from=' + from, { headers: { Authorization: 'Bearer ' + cfg.token } });
+            const r = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(r.erro || 'O servidor respondeu ' + resp.status + '.');
+            const qtd = aplicaSync(r);
+            // só avança a data se tudo foi lido; senão a próxima tentativa cobre o mesmo período
+            const ok = r.contas.length > 0 && !r.avisos.some(a => !/vence em/.test(a));
+            if (ok) state.ultimaSync = Date.now();
+            Store.save(); refresh(); syncSelo();
+            syncMsg([`${qtd} lançamento(s) novo(s) em ${r.contas.length} conta(s) e cartão(ões).`, ...r.avisos.map(a => '⚠️ ' + a)].join('\n'), !ok);
+        } catch (e) {
+            syncMsg(e instanceof TypeError ? 'Sem conexão com o servidor. Confira a internet, o endereço e o ALLOWED_ORIGIN.' : e.message, true);
+        } finally { sincronizando = false; btn.disabled = false; }
+    }
+
+    function salvarSync() {
+        const url = document.getElementById('syncUrl').value.trim().replace(/\/+(sync)?$/, '');
+        const token = document.getElementById('syncToken').value.trim() || syncCfg().token;
+        if (!/^https:\/\//.test(url) || !token) { syncMsg('Informe um endereço https:// e o código de acesso.', true); return; }
+        localStorage.setItem(SYNC_KEY, JSON.stringify({ url, token }));
+        document.getElementById('syncToken').value = '';
+        document.getElementById('syncConfig').open = false;
+        syncSelo(); sincronizar(true);
+    }
+
+    // Trocar a categoria de um lançamento ensina o app para todos os parecidos
+    function trocaCategoria(e) {
+        const sel = e.target.closest('select[data-memo]');
+        if (!sel) return;
+        const k = normalizaMemo(sel.dataset.memo);
+        if (!k) return;
+        (state.regras = state.regras || {})[k] = sel.value;
+        reclassifica(); Store.save(); refresh();
     }
 
     // ====================== AJUSTES MANUAIS ======================
@@ -732,7 +925,7 @@
                 state = dados;
                 if (!state.manual) state.manual = estadoInicial().manual;
                 BANCOS.forEach(b => { if (!state.bancos[b.nome]) state.bancos[b.nome] = { saldo: 0, gastos: 0, count: 0 }; });
-                Store.save(); carregaManual(); refresh();
+                reclassifica(); Store.save(); carregaManual(); refresh();
                 status('Backup importado com sucesso.');
             } catch (err) { status('Não consegui ler o backup: ' + err.message, true); }
         };
@@ -742,9 +935,11 @@
 
     function limpar() {
         if (!confirm('Apagar todos os dados importados?')) return;
-        state = estadoInicial();
-        Store.save(); carregaManual(); refresh();
-        status('Dados apagados. Importe um extrato para começar de novo.');
+        const regras = state.regras;
+        state = estadoInicial(); state.regras = regras;
+        reclassifica(); Store.save(); carregaManual(); refresh();
+        syncSelo();
+        status('Dados apagados.');
     }
 
     // ====================== SENHA ======================
@@ -774,6 +969,7 @@
     function unlockScreen() {
         document.getElementById('lockScreen').style.cssText = 'display:none!important';
         resetInactivity();
+        sincronizar();
     }
 
     async function tentarSenha() {
@@ -836,12 +1032,17 @@
             state = salvo;
             if (!state.manual) state.manual = estadoInicial().manual;
             BANCOS.forEach(b => { if (!state.bancos[b.nome]) state.bancos[b.nome] = { saldo: 0, gastos: 0, count: 0 }; });
-            state.txns.forEach(t => { if (!t.cat) t.cat = categoriza(t.memo); });
+            reclassifica();
         }
         initCharts();
         carregaManual();
         refresh();
         document.getElementById('btnImportar').addEventListener('click', importar);
+        document.getElementById('btnSync').addEventListener('click', () => sincronizar(true));
+        document.getElementById('btnSalvarSync').addEventListener('click', salvarSync);
+        document.getElementById('tabelaLancamentos').addEventListener('change', trocaCategoria);
+        document.getElementById('syncUrl').value = syncCfg().url || '';
+        syncSelo();
         document.getElementById('btnSalvarManual').addEventListener('click', salvaManual);
         document.getElementById('btnExportar').addEventListener('click', exportar);
         document.getElementById('inputBackup').addEventListener('change', importarBackup);
