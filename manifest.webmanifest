@@ -1,7 +1,7 @@
 {
   "name": "WealthFlow CFP",
   "short_name": "WealthFlow",
-  "description": "Dashboard financeiro com importação de extratos OFX/CSV.",
+  "description": "Dashboard financeiro com sincronização automática de bancos e cartões.",
   "lang": "pt-BR",
   "start_url": "index.html",
   "scope": "./",
@@ -10,7 +10,7 @@
   "background_color": "#111827",
   "theme_color": "#111827",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
