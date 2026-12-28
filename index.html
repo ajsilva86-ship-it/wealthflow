@@ -16,6 +16,13 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        main { padding-top: calc(env(safe-area-inset-top) + 1rem); }
+        body.oculto .sens, body.oculto canvas { filter: blur(14px); }
+        #tabelaLancamentos select { max-width: 11rem; }
+        [hidden] { display: none !important; }
+        input, #filtroMes, #impBanco { font-size: 16px !important; } /* evita o zoom do iPhone ao tocar */
+    </style>
 </head>
 <body class="bg-gray-900 text-gray-100 font-sans antialiased">
 
@@ -39,7 +46,7 @@
     <div class="min-h-screen flex flex-col md:flex-row">
 
         <!-- Barra Lateral -->
-        <aside class="w-full md:w-64 bg-gray-800 p-6 border-b md:border-r border-gray-700 flex flex-col justify-between">
+        <aside class="hidden md:flex w-full md:w-64 bg-gray-800 p-6 border-b md:border-r border-gray-700 flex-col justify-between">
             <div>
                 <div class="flex items-center space-x-2 mb-8">
                     <span class="text-2xl">📊</span>
@@ -50,9 +57,9 @@
                 </div>
                 <nav class="space-y-2">
                     <a href="#" class="block p-3 bg-emerald-600 rounded-lg font-medium transition">Visão Geral</a>
-                    <a href="#" class="block p-3 hover:bg-gray-700 rounded-lg transition text-gray-400 hover:text-white">Contas &amp; Cartões</a>
-                    <a href="#" class="block p-3 hover:bg-gray-700 rounded-lg transition text-gray-400 hover:text-white">Investimentos</a>
-                    <a href="#" class="block p-3 hover:bg-gray-700 rounded-lg transition text-gray-400 hover:text-white">Milhas &amp; Smiles</a>
+                    <a href="#secCartoes" class="block p-3 hover:bg-gray-700 rounded-lg transition text-gray-400 hover:text-white">Contas &amp; Cartões</a>
+                    <a href="#secInvest" class="block p-3 hover:bg-gray-700 rounded-lg transition text-gray-400 hover:text-white">Investimentos</a>
+                    <a href="#secAjustes" class="block p-3 hover:bg-gray-700 rounded-lg transition text-gray-400 hover:text-white">Milhas &amp; Smiles</a>
                 </nav>
             </div>
             <div class="pt-6 border-t border-gray-700 text-xs text-gray-500 text-center">
@@ -61,11 +68,11 @@
         </aside>
 
         <!-- Conteúdo Principal -->
-        <main class="flex-1 p-6 md:p-8 space-y-6 overflow-y-auto">
+        <main class="flex-1 min-w-0 px-4 pb-10 md:p-8 space-y-6 overflow-y-auto">
 
             <header class="flex flex-col md:flex-row md:items-center md:justify-between border-b border-gray-800 pb-4">
                 <div>
-                    <h2 class="text-2xl font-bold">Consolidação Patrimonial</h2>
+                    <h2 class="text-2xl font-bold">WealthFlow</h2>
                     <p class="text-sm text-gray-400">Seus bancos e cartões, atualizados ao abrir o app.</p>
                 </div>
                 <div class="mt-4 md:mt-0 flex items-center gap-2">
@@ -73,19 +80,125 @@
                         class="bg-gray-800 hover:bg-gray-700 transition px-3 py-2 rounded-lg border border-gray-700 text-sm flex items-center gap-2">
                         <span id="olhoIcon">👁️</span><span id="olhoTxt">Ocultar</span>
                     </button>
-                    <button id="btnBloquear" title="Bloquear app"
+                    <button id="btnBloquear" title="Bloquear app" aria-label="Bloquear app"
                         class="bg-gray-800 hover:bg-gray-700 transition px-3 py-2 rounded-lg border border-gray-700 text-sm flex items-center gap-2">
-                        🔒 Bloquear
+                        🔒
                     </button>
-                    <div class="bg-gray-800 px-4 py-2 rounded-lg border border-gray-700 text-sm flex items-center space-x-2">
-                        <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
-                        <span id="syncSelo">Sincronização desligada</span>
-                    </div>
+                    <button id="syncSelo" title="Atualizar agora" class="bg-gray-800 hover:bg-gray-700 px-3 py-2 rounded-lg border border-gray-700 text-sm text-left"></button>
                 </div>
             </header>
 
+            <!-- Filtro de Período -->
+            <section class="flex items-center justify-end gap-2">
+                <label for="filtroMes" class="text-xs text-gray-400 uppercase font-semibold">Período</label>
+                <select id="filtroMes" class="bg-gray-800 border border-gray-700 rounded-lg p-2 text-sm focus:border-emerald-500 outline-none min-w-[160px]">
+                    <option value="todos">Todos os meses</option>
+                </select>
+            </section>
+
+            <!-- Cards de Resumo -->
+            <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
+                    <p class="text-xs text-gray-400 uppercase font-semibold">Saldos em Conta</p>
+                    <p id="cardSaldos" class="sens text-xl md:text-2xl font-bold mt-1 text-emerald-400">R$ 0,00</p>
+                    <p id="saldoLido" class="text-xs text-gray-400 mt-1"></p>
+                </div>
+                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
+                    <p id="lblGastos" class="text-xs text-gray-400 uppercase font-semibold">Gastos no Mês</p>
+                    <p id="cardGastos" class="sens text-xl md:text-2xl font-bold mt-1 text-red-400">R$ 0,00</p>
+                    <p id="compGastos" class="text-xs text-gray-400 mt-1"></p>
+                </div>
+                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
+                    <p class="text-xs text-gray-400 uppercase font-semibold">Lançamentos</p>
+                    <p id="cardLancamentos" class="text-2xl font-bold mt-1 text-blue-400">0</p>
+                </div>
+                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
+                    <p class="text-xs text-gray-400 uppercase font-semibold">Saldo Smiles <span class="text-gray-600">(manual)</span></p>
+                    <p id="cardSmiles" class="sens text-2xl font-bold mt-1 text-orange-400">0 <span class="text-xs font-normal">milhas</span></p>
+                </div>
+            </section>
+
+            <!-- LIMITES -->
+            <section id="secLimites" class="bg-gray-800 p-4 md:p-6 rounded-xl border border-gray-700">
+                <div class="flex items-center justify-between gap-3">
+                    <h3 class="text-base font-bold text-emerald-400">Limites do mês</h3>
+                    <button id="btnEditarLimites" class="text-sm text-emerald-400 py-2 px-3 rounded-lg border border-gray-700">Editar</button>
+                </div>
+                <div id="limitesLista" class="space-y-4 mt-3 text-sm"></div>
+                <div id="limitesEditor" class="mt-3" hidden>
+                    <p class="text-xs text-gray-400 mb-3">Deixe em branco o que não quiser controlar.</p>
+                    <div id="limitesCampos" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+                    <div class="flex flex-wrap gap-2 mt-4">
+                        <button id="btnSalvarLimites" class="bg-emerald-600 rounded-lg px-4 py-2.5 text-sm font-medium">Salvar limites</button>
+                        <button id="btnSugerirLimites" class="border border-gray-700 rounded-lg px-4 py-2.5 text-sm">Preencher com minha média</button>
+                    </div>
+                    <p id="limitesMsg" class="text-xs text-gray-400 mt-2" role="status"></p>
+                </div>
+            </section>
+
+            <!-- CONTAS E CARTÕES -->
+            <section id="secCartoes" class="bg-gray-800 p-4 md:p-6 rounded-xl border border-gray-700" hidden>
+                <h3 class="text-base font-bold text-emerald-400 mb-3">Contas e cartões</h3>
+                <div id="contasLista" class="space-y-5 text-sm"></div>
+            </section>
+
+            <!-- PAINEL DE CONSELHOS -->
+            <section class="bg-gray-800 p-6 rounded-xl border border-emerald-500/30 space-y-4">
+                <div class="flex items-center space-x-2">
+                    <span class="text-lg">🎯</span>
+                    <h3 class="text-base font-bold text-emerald-400">Onde dá pra economizar</h3>
+                </div>
+                <div id="conselhos" class="sens grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div class="p-3 bg-gray-900/50 rounded-lg border border-gray-700 text-gray-500">
+                        Importe um extrato para receber a análise dos seus gastos.
+                    </div>
+                </div>
+                <p class="text-xs text-gray-600">Análise automática dos seus lançamentos — não substitui orientação financeira profissional.</p>
+            </section>
+
+            <!-- Tabela + Backup -->
+            <section class="bg-gray-800 p-4 md:p-6 rounded-xl border border-gray-700">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+                    <h3 class="text-sm font-semibold text-gray-300">Últimos Lançamentos</h3>
+                    <div class="flex items-center gap-3 text-xs">
+                        <button id="btnExportar" class="text-emerald-400 hover:text-emerald-300 transition">⬇ Exportar dados</button>
+                        <label class="text-blue-400 hover:text-blue-300 transition cursor-pointer">⬆ Importar backup
+                            <input id="inputBackup" type="file" accept=".json" class="hidden">
+                        </label>
+                        <button id="btnLimpar" class="text-gray-500 hover:text-red-400 transition">Limpar tudo</button>
+                    </div>
+                </div>
+                <input id="buscaLanc" type="search" placeholder="Buscar por descrição, categoria ou banco" aria-label="Buscar lançamentos" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-sm outline-none focus:border-emerald-500 mb-2">
+                <div id="tabelaLancamentos"></div>
+                <button id="btnMaisLanc" class="w-full mt-3 border border-gray-700 rounded-lg p-2.5 text-sm" hidden>Mostrar mais</button>
+            </section>
+
+            <!-- Gráficos: linha 1 -->
+            <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 flex flex-col h-[320px]">
+                    <h3 class="text-sm font-semibold mb-4 text-gray-300">Distribuição de Saldos por Banco</h3>
+                    <div class="flex-1 relative min-h-0"><canvas id="bancosChart"></canvas></div>
+                </div>
+                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 flex flex-col h-[320px]">
+                    <h3 class="text-sm font-semibold mb-4 text-gray-300">Gastos por Categoria <span class="text-gray-600 font-normal">(mês atual)</span></h3>
+                    <div class="flex-1 relative min-h-0"><canvas id="categoriaChart"></canvas></div>
+                </div>
+            </section>
+
+            <!-- Gráficos: linha 2 -->
+            <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 flex flex-col h-[320px]">
+                    <h3 class="text-sm font-semibold mb-4 text-gray-300">Evolução de Gastos por Mês</h3>
+                    <div class="flex-1 relative min-h-0"><canvas id="mesChart"></canvas></div>
+                </div>
+                <div id="secInvest" class="bg-gray-800 p-6 rounded-xl border border-gray-700 flex flex-col h-[320px]">
+                    <h3 class="text-sm font-semibold mb-4 text-gray-300">Carteira de Investimentos <span class="text-gray-600 font-normal">(manual)</span></h3>
+                    <div class="flex-1 relative min-h-0"><canvas id="investChart"></canvas></div>
+                </div>
+            </section>
+
             <!-- SINCRONIZAÇÃO -->
-            <section class="bg-gray-800 p-6 rounded-xl border border-emerald-500/30">
+            <section id="secSync" class="bg-gray-800 p-6 rounded-xl border border-gray-700">
                 <div class="flex items-center justify-between gap-3">
                     <h3 class="text-base font-bold text-emerald-400">🔄 Sincronização automática</h3>
                     <button id="btnSync" class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition rounded-lg px-4 py-2 text-sm font-medium">Atualizar</button>
@@ -140,74 +253,8 @@
                 </p>
             </details>
 
-            <!-- Filtro de Período -->
-            <section class="flex items-center justify-end gap-2">
-                <label for="filtroMes" class="text-xs text-gray-400 uppercase font-semibold">Período</label>
-                <select id="filtroMes" class="bg-gray-800 border border-gray-700 rounded-lg p-2 text-sm focus:border-emerald-500 outline-none min-w-[160px]">
-                    <option value="todos">Todos os meses</option>
-                </select>
-            </section>
-
-            <!-- Cards de Resumo -->
-            <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
-                    <p class="text-xs text-gray-400 uppercase font-semibold">Saldos em Conta</p>
-                    <p id="cardSaldos" class="text-2xl font-bold mt-1 text-emerald-400">R$ 0,00</p>
-                </div>
-                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
-                    <p id="lblGastos" class="text-xs text-gray-400 uppercase font-semibold">Gastos no Mês</p>
-                    <p id="cardGastos" class="text-2xl font-bold mt-1 text-red-400">R$ 0,00</p>
-                </div>
-                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
-                    <p class="text-xs text-gray-400 uppercase font-semibold">Lançamentos</p>
-                    <p id="cardLancamentos" class="text-2xl font-bold mt-1 text-blue-400">0</p>
-                </div>
-                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
-                    <p class="text-xs text-gray-400 uppercase font-semibold">Saldo Smiles <span class="text-gray-600">(manual)</span></p>
-                    <p id="cardSmiles" class="text-2xl font-bold mt-1 text-orange-400">0 <span class="text-xs font-normal">milhas</span></p>
-                </div>
-            </section>
-
-            <!-- PAINEL DE CONSELHOS -->
-            <section class="bg-gray-800 p-6 rounded-xl border border-emerald-500/30 space-y-4">
-                <div class="flex items-center space-x-2">
-                    <span class="text-lg">🎯</span>
-                    <h3 class="text-base font-bold text-emerald-400">Onde dá pra economizar</h3>
-                </div>
-                <div id="conselhos" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                    <div class="p-3 bg-gray-900/50 rounded-lg border border-gray-700 text-gray-500">
-                        Importe um extrato para receber a análise dos seus gastos.
-                    </div>
-                </div>
-                <p class="text-xs text-gray-600">Análise automática dos seus lançamentos — não substitui orientação financeira profissional.</p>
-            </section>
-
-            <!-- Gráficos: linha 1 -->
-            <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 flex flex-col h-[320px]">
-                    <h3 class="text-sm font-semibold mb-4 text-gray-300">Distribuição de Saldos por Banco</h3>
-                    <div class="flex-1 relative min-h-0"><canvas id="bancosChart"></canvas></div>
-                </div>
-                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 flex flex-col h-[320px]">
-                    <h3 class="text-sm font-semibold mb-4 text-gray-300">Gastos por Categoria <span class="text-gray-600 font-normal">(mês atual)</span></h3>
-                    <div class="flex-1 relative min-h-0"><canvas id="categoriaChart"></canvas></div>
-                </div>
-            </section>
-
-            <!-- Gráficos: linha 2 -->
-            <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 flex flex-col h-[320px]">
-                    <h3 class="text-sm font-semibold mb-4 text-gray-300">Evolução de Gastos por Mês</h3>
-                    <div class="flex-1 relative min-h-0"><canvas id="mesChart"></canvas></div>
-                </div>
-                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 flex flex-col h-[320px]">
-                    <h3 class="text-sm font-semibold mb-4 text-gray-300">Carteira de Investimentos <span class="text-gray-600 font-normal">(manual)</span></h3>
-                    <div class="flex-1 relative min-h-0"><canvas id="investChart"></canvas></div>
-                </div>
-            </section>
-
             <!-- AJUSTES MANUAIS -->
-            <details class="bg-gray-800 rounded-xl border border-gray-700">
+            <details id="secAjustes" class="bg-gray-800 rounded-xl border border-gray-700">
                 <summary class="cursor-pointer p-4 text-sm font-semibold text-gray-300 select-none">⚙️ Ajustes manuais (investimentos e milhas)</summary>
                 <div class="p-6 pt-2 border-t border-gray-700 space-y-4">
                     <p class="text-xs text-gray-400">Esses valores não vêm do extrato. Ajuste e clique em salvar.</p>
@@ -240,36 +287,6 @@
                     </div>
                 </div>
             </details>
-
-            <!-- Tabela + Backup -->
-            <section class="bg-gray-800 p-6 rounded-xl border border-gray-700">
-                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
-                    <h3 class="text-sm font-semibold text-gray-300">Últimos Lançamentos</h3>
-                    <div class="flex items-center gap-3 text-xs">
-                        <button id="btnExportar" class="text-emerald-400 hover:text-emerald-300 transition">⬇ Exportar dados</button>
-                        <label class="text-blue-400 hover:text-blue-300 transition cursor-pointer">⬆ Importar backup
-                            <input id="inputBackup" type="file" accept=".json" class="hidden">
-                        </label>
-                        <button id="btnLimpar" class="text-gray-500 hover:text-red-400 transition">Limpar tudo</button>
-                    </div>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead>
-                            <tr class="text-left text-xs text-gray-500 uppercase border-b border-gray-700">
-                                <th class="pb-2 pr-4">Data</th>
-                                <th class="pb-2 pr-4">Banco</th>
-                                <th class="pb-2 pr-4">Descrição</th>
-                                <th class="pb-2 pr-4">Categoria</th>
-                                <th class="pb-2 text-right">Valor</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabelaLancamentos">
-                            <tr><td colspan="5" class="py-6 text-center text-gray-600">Nenhum lançamento ainda. Conecte seus bancos ou importe um extrato.</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
 
         </main>
     </div>
@@ -350,7 +367,7 @@
         'Moradia/Contas': '#8B5CF6', 'Saúde': '#EC4899', 'Lazer/Assinaturas': '#06B6D4',
         'Compras': '#6366F1', 'Seguros': '#F97316', 'Transferências': '#9CA3AF',
         'Tarifas/Juros': '#EF4444', 'Educação': '#14B8A6', 'Impostos': '#B45309', 'Viagem': '#0EA5E9',
-        'Investimentos': '#22C55E', 'Movimentação interna': '#475569', 'Outros': '#64748B'
+        'Renda': '#34D399', 'Investimentos': '#22C55E', 'Movimentação interna': '#475569', 'Outros': '#64748B'
     };
 
     const REGRAS = [
@@ -380,6 +397,7 @@
     const MAPA_PLUGGY = [
         [/same person|credit card payment/i, 'Movimentação interna'],
         [/invest|fixed income|mutual fund|variable income/i, 'Investimentos'],
+        [/^income|salary|pension|retirement/i, 'Renda'],
         [/grocer/i, 'Mercado'],
         [/food|eating|restaurant/i, 'Alimentação'],
         [/insurance/i, 'Seguros'],
@@ -564,10 +582,12 @@
         state.txns.forEach(t => { if (t.date) s.add(chaveMes(t.date)); });
         return [...s].sort((a, b) => b - a);
     }
+    let periodoEscolhido = false; // ao abrir, começa no mês mais recente
     function atualizaFiltroMes() {
         const sel = document.getElementById('filtroMes');
-        const atual = sel.value;
+        const atual = periodoEscolhido ? sel.value : '';
         const meses = mesesDisponiveis();
+        if (meses.length) periodoEscolhido = true;
         let html = '<option value="todos">Todos os meses</option>';
         meses.forEach(k => { html += `<option value="${k}">${rotuloMes(k)}</option>`; });
         sel.innerHTML = html;
@@ -630,6 +650,8 @@
         document.getElementById('cardLancamentos').textContent = escopo.length;
         document.getElementById('cardSmiles').innerHTML = Number(state.manual.smiles || 0).toLocaleString('pt-BR') + ' <span class="text-xs font-normal">milhas</span>';
 
+        comparaMes(kSel);
+
         // saldos por banco (sempre o saldo atual, independe do período)
         const bs = listaBancos();
         bancosChart.data.labels = bs.map(b => b.nome);
@@ -688,26 +710,139 @@
             const ka = a.date ? a.date.y * 10000 + a.date.m * 100 + a.date.d : 0;
             const kb = b.date ? b.date.y * 10000 + b.date.m * 100 + b.date.d : 0;
             return kb - ka;
-        }).slice(0, 20);
-        const tbody = document.getElementById('tabelaLancamentos');
-        if (!ordenados.length) {
-            tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-gray-600">Nenhum lançamento neste período.</td></tr>';
-        } else {
-            tbody.innerHTML = ordenados.map(t => {
-                const cor = t.amount < 0 ? 'text-red-400' : 'text-emerald-400';
+        });
+        renderLista(ordenados);
+        renderLimites(kSel);
+        renderContas();
+    }
+
+    // ====================== LISTA DE LANÇAMENTOS ======================
+    let qtdLista = 20;
+    const semAcento = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    function renderLista(ordenados) {
+        const busca = semAcento(document.getElementById('buscaLanc').value.trim());
+        const achados = busca ? ordenados.filter(t => semAcento(`${t.memo} ${t.cat} ${t.banco}`).includes(busca)) : ordenados;
+        const btn = document.getElementById('btnMaisLanc');
+        btn.hidden = achados.length <= qtdLista;
+        btn.textContent = `Mostrar mais (${achados.length - qtdLista} restantes)`;
+        document.getElementById('tabelaLancamentos').innerHTML = !achados.length
+            ? `<p class="py-6 text-center text-gray-400 text-sm">${busca ? 'Nada encontrado neste período.' : 'Nenhum lançamento neste período.'}</p>`
+            : achados.slice(0, qtdLista).map(t => {
                 const cat = t.cat || categoriza(t.memo);
-                const desc = esc((t.memo || '').slice(0, 50));
-                return `<tr class="border-b border-gray-800/60">
-                    <td class="py-2.5 pr-4 text-gray-400 whitespace-nowrap">${fmtData(t.date)}</td>
-                    <td class="py-2.5 pr-4 text-gray-300 whitespace-nowrap">${esc(t.banco)}${t.cartao ? ' 💳' : ''}</td>
-                    <td class="py-2.5 pr-4 text-gray-300">${desc}</td>
-                    <td class="py-2.5 pr-4"><select data-memo="${esc(t.memo)}" aria-label="Categoria" class="text-xs px-2 py-1 rounded-full outline-none" style="background:${(CAT_CORES[cat]||'#64748B')}22;color:${CAT_CORES[cat]||'#94A3B8'}">${Object.keys(CAT_CORES).map(c => `<option${c === cat ? ' selected' : ''}>${c}</option>`).join('')}</select></td>
-                    <td class="py-2.5 text-right font-medium ${cor} whitespace-nowrap"
-                        data-valor="${brl.format(t.amount)}">${oculto ? '••••••' : brl.format(t.amount)}</td>
-                </tr>`;
+                const cor = !contaNoTotal(t) ? 'text-gray-400' : t.amount < 0 ? 'text-red-400' : 'text-emerald-400';
+                return `<div class="py-3 border-b border-gray-700">
+                    <div class="flex justify-between gap-3">
+                        <span class="text-sm text-gray-100 min-w-0 break-words">${esc((t.memo || '').slice(0, 60))}</span>
+                        <span class="sens text-sm font-medium whitespace-nowrap ${cor}">${brl.format(t.amount)}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 mt-1.5">
+                        <span class="text-xs text-gray-400">${fmtData(t.date)}, ${esc(t.banco)}${t.cartao ? ' cartão' : ''}</span>
+                        <select data-memo="${esc(t.memo)}" aria-label="Categoria" class="text-xs px-2 py-1.5 rounded-lg outline-none bg-gray-900 border border-gray-700" style="color:${cat === 'Movimentação interna' ? '#94A3B8' : CAT_CORES[cat] || '#94A3B8'}">${Object.keys(CAT_CORES).map(c => `<option${c === cat ? ' selected' : ''}>${c}</option>`).join('')}</select>
+                    </div>
+                </div>`;
             }).join('');
-        }
-        if (oculto) aplicaOculto();
+    }
+
+    // ====================== LIMITES ======================
+    const mesAnterior = k => (k % 100 === 1) ? k - 89 : k - 1;
+    const hojeDt = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }; };
+    const gastosDoMes = k => gastosPorCategoria(state.txns.filter(t => t.date && chaveMes(t.date) === k));
+
+    function renderLimites(kSel) {
+        const atual = chaveMes(hojeDt());
+        const k = kSel || atual;
+        const por = gastosDoMes(k);
+        const itens = Object.entries(state.limites || {}).filter(e => e[1] > 0)
+            .map(([cat, lim]) => ({ cat, lim, gasto: por[cat] || 0 })).sort((a, b) => b.gasto / b.lim - a.gasto / a.lim);
+        document.getElementById('limitesLista').innerHTML = !itens.length
+            ? '<p class="text-gray-400">Defina quanto quer gastar em cada categoria. O app avisa quando passar de 80%.</p>'
+            : itens.map(({ cat, lim, gasto }) => {
+                const pct = Math.round(gasto / lim * 100);
+                const cor = gasto > lim ? '#EF4444' : pct >= 80 ? '#F59E0B' : '#10B981';
+                const txt = gasto > lim ? `Passou ${brl.format(gasto - lim)} do limite`
+                    : `${k === atual ? 'Ainda pode gastar' : 'Sobraram'} ${brl.format(lim - gasto)}`;
+                return `<div>
+                    <div class="flex justify-between gap-3"><span class="font-medium">${cat}</span><span class="sens text-gray-300 whitespace-nowrap">${brl.format(gasto)} de ${brl.format(lim)}</span></div>
+                    <div class="h-2 bg-gray-900 rounded-full mt-1.5 overflow-hidden" role="img" aria-label="${pct}% do limite"><div class="h-full rounded-full" style="width:${Math.min(pct, 100)}%;background:${cor}"></div></div>
+                    <p class="text-xs mt-1" style="color:${pct >= 80 ? (gasto > lim ? '#F87171' : '#FBBF24') : '#9CA3AF'}"><span class="sens">${txt}</span> (${pct}%)</p>
+                </div>`;
+            }).join('');
+    }
+
+    function abreLimites(abrir) {
+        document.getElementById('limitesEditor').hidden = !abrir;
+        document.getElementById('limitesLista').hidden = abrir;
+        document.getElementById('btnEditarLimites').textContent = abrir ? 'Fechar' : 'Editar';
+        document.getElementById('limitesMsg').textContent = '';
+        if (abrir) montaCampos(state.limites || {});
+    }
+    function montaCampos(valores) {
+        document.getElementById('limitesCampos').innerHTML = Object.keys(CAT_CORES).filter(c => !NEUTRAS.has(c) && c !== 'Renda').map(c =>
+            `<label class="text-xs text-gray-400">${c}<input data-limite="${c}" type="text" inputmode="decimal" value="${valores[c] ? String(valores[c]).replace('.', ',') : ''}" class="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-gray-100 outline-none focus:border-emerald-500"></label>`).join('');
+    }
+    function sugereLimites() {
+        // média dos últimos 3 meses completos que têm lançamentos
+        const meses = []; let k = mesAnterior(chaveMes(hojeDt()));
+        for (let i = 0; i < 3; i++, k = mesAnterior(k)) if (state.txns.some(t => t.date && chaveMes(t.date) === k)) meses.push(gastosDoMes(k));
+        const msg = document.getElementById('limitesMsg');
+        if (!meses.length) { msg.textContent = 'Ainda não há um mês completo para calcular a média.'; return; }
+        const media = {};
+        Object.keys(CAT_CORES).forEach(c => { const m = meses.reduce((s, x) => s + (x[c] || 0), 0) / meses.length; if (m >= 10) media[c] = Math.ceil(m / 10) * 10; });
+        montaCampos(media);
+        msg.textContent = `Média de ${meses.length} mês(es) completo(s). Ajuste o que quiser reduzir e salve.`;
+    }
+    function salvaLimites() {
+        const novos = {};
+        document.querySelectorAll('[data-limite]').forEach(i => {
+            let v = i.value.trim();
+            if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); // 1.500 = mil e quinhentos
+            const n = Math.abs(normalizaValor(v));
+            if (n > 0) novos[i.dataset.limite] = n;
+        });
+        state.limites = novos;
+        Store.save(); abreLimites(false); refresh();
+    }
+
+    // ====================== CONTAS E CARTÕES ======================
+    const quando = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+    // Compras depois do último fechamento, menos estornos. Pagamentos ficam de fora.
+    function faturaEstimada(c) {
+        if (!c.ultimoFechamento) return null;
+        const [y, m, d] = c.ultimoFechamento.split('-').map(Number), corte = diaNum({ y, m, d });
+        return Math.max(0, -state.txns.filter(t => t.contaId === c.id && !t.interno && t.date && diaNum(t.date) > corte).reduce((s, t) => s + t.amount, 0));
+    }
+    function renderContas() {
+        const contas = (state.contas || []).filter(c => c.nome);
+        document.getElementById('secCartoes').hidden = !contas.length;
+        const bancarias = (state.contas || []).filter(c => !c.cartao && c.lidoEm);
+        const lido = bancarias.map(c => c.lidoEm).sort()[0];
+        document.getElementById('saldoLido').textContent = lido ? `Lido na Pluggy em ${quando(lido)}` : '';
+        document.getElementById('contasLista').innerHTML = contas.sort((a, b) => a.cartao - b.cartao).map(c => {
+            const nome = esc(c.nome) + (c.final ? ` <span class="text-gray-400">final ${esc(c.final)}</span>` : '');
+            if (!c.cartao) return `<div class="flex justify-between gap-3"><span>${nome}<span class="block text-xs text-gray-400">${esc(c.banco)}</span></span><span class="sens whitespace-nowrap ${c.saldo < 0 ? 'text-red-400' : 'text-gray-100'}">${brl.format(c.saldo)}</span></div>`;
+            const usado = c.limite && c.disponivel != null ? c.limite - c.disponivel : c.saldo;
+            const pct = c.limite ? Math.round(usado / c.limite * 100) : null;
+            const fat = faturaEstimada(c);
+            return `<div>
+                <div class="flex justify-between gap-3"><span class="font-medium">${nome}</span>${fat == null ? '' : `<span class="sens whitespace-nowrap">${brl.format(fat)}</span>`}</div>
+                ${fat == null ? '' : `<p class="text-xs text-gray-400">Fatura aberta, estimada pelas compras</p>`}
+                ${pct == null ? '' : `<div class="h-2 bg-gray-900 rounded-full mt-2 overflow-hidden" role="img" aria-label="${pct}% do limite usado"><div class="h-full rounded-full" style="width:${Math.max(0, Math.min(pct, 100))}%;background:${pct >= 80 ? '#EF4444' : '#3B82F6'}"></div></div>`}
+                <p class="text-xs text-gray-400 mt-1">Limite usado, com parcelas futuras: <span class="sens">${brl.format(usado)}${c.limite ? ' de ' + brl.format(c.limite) : ''}</span></p>
+            </div>`;
+        }).join('');
+    }
+
+    // Gasto do mês contra o mês anterior até o mesmo dia
+    function comparaMes(k) {
+        const el = document.getElementById('compGastos');
+        const h = hojeDt(), corrente = k === chaveMes(h), ant = mesAnterior(k || 0);
+        const soma = (m, ate) => state.txns.filter(t => t.date && chaveMes(t.date) === m && t.date.d <= ate && t.amount < 0 && contaNoTotal(t)).reduce((s, t) => s - t.amount, 0);
+        const antes = k ? soma(ant, corrente ? h.d : 31) : 0;
+        if (!antes) { el.textContent = ''; return; }
+        const dif = Math.round((soma(k, 31) / antes - 1) * 100);
+        el.textContent = `${dif === 0 ? 'Igual a' : Math.abs(dif) + '% ' + (dif > 0 ? 'acima de' : 'abaixo de')} ${rotuloMes(ant)}${corrente ? `, até dia ${h.d}` : ''}`;
     }
 
     // ====================== IMPORTAÇÃO ======================
@@ -789,8 +924,8 @@
     }
     function syncSelo() {
         const u = state.ultimaSync;
-        document.getElementById('syncSelo').textContent = !syncCfg().url ? 'Sincronização desligada'
-            : u ? 'Atualizado ' + new Date(u).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        document.getElementById('syncSelo').textContent = !syncCfg().url ? '🔄 Conectar bancos'
+            : u ? '🔄 ' + new Date(u).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
             : 'Aguardando 1ª sincronização';
     }
 
@@ -817,6 +952,10 @@
         });
         state.txns = resto.concat(novos);
 
+        // contas incompletas não contam como vistas: a próxima leitura busca o histórico de novo
+        const lidas = r.contas.filter(c => c.completa || (state.contas || []).some(x => x.id === c.id));
+        const idsLidos = new Set(lidas.map(c => c.id)), bancosLidos = new Set(r.contas.map(c => c.banco));
+        state.contas = (state.contas || []).filter(c => !idsLidos.has(c.id) && !bancosLidos.has(c.banco)).concat(lidas);
         const saldos = {};
         r.contas.filter(c => !c.cartao).forEach(c => { saldos[c.banco] = (saldos[c.banco] || 0) + c.saldo; });
         r.contas.forEach(c => { if (!state.bancos[c.banco]) state.bancos[c.banco] = { saldo: 0, gastos: 0, count: 0 }; });
@@ -841,7 +980,7 @@
 
     async function sincronizar(forcar = false) {
         const cfg = syncCfg();
-        if (!cfg.url || !cfg.token) { if (forcar) { syncMsg('Preencha o endereço e o código de acesso primeiro.', true); document.getElementById('syncConfig').open = true; } return; }
+        if (!cfg.url || !cfg.token) { if (forcar) { syncMsg('Preencha o endereço e o código de acesso primeiro.', true); document.getElementById('syncConfig').open = true; document.getElementById('secSync').scrollIntoView({ behavior: 'smooth' }); } return; }
         if (sincronizando || (!forcar && state.ultimaSync && Date.now() - state.ultimaSync < SYNC_INTERVALO)) return;
         sincronizando = true;
         const btn = document.getElementById('btnSync');
@@ -850,9 +989,19 @@
             // 1ª vez: 12 meses. Depois: desde a última leitura, com 45 dias de folga.
             const base = state.ultimaSync ? state.ultimaSync - 45 * 864e5 : Date.now() - 365 * 864e5;
             const from = new Date(base).toISOString().slice(0, 10);
-            const resp = await fetch(cfg.url + '/sync?from=' + from, { headers: { Authorization: 'Bearer ' + cfg.token } });
-            const r = await resp.json().catch(() => ({}));
-            if (!resp.ok) throw new Error(r.erro || 'O servidor respondeu ' + resp.status + '.');
+            const busca = async desde => {
+                const resp = await fetch(cfg.url + '/sync?from=' + desde, { headers: { Authorization: 'Bearer ' + cfg.token } });
+                const dados = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(dados.erro || 'O servidor respondeu ' + resp.status + '.');
+                return dados;
+            };
+            let r = await busca(from);
+            // banco ou cartão novo: busca de novo com 12 meses, para trazer o histórico dele
+            const vistas = new Set([...(state.contas || []).map(c => c.id), ...state.txns.map(t => t.contaId)]);
+            if (state.ultimaSync && r.contas.some(c => !vistas.has(c.id))) {
+                syncMsg('Conta nova encontrada. Buscando o histórico…');
+                r = await busca(new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10));
+            }
             const qtd = aplicaSync(r);
             // só avança a data se tudo foi lido; senão a próxima tentativa cobre o mesmo período
             const ok = r.contas.length > 0 && !r.avisos.some(a => !/vence em/.test(a));
@@ -860,6 +1009,7 @@
             Store.save(); refresh(); syncSelo();
             syncMsg([`${qtd} lançamento(s) novo(s) em ${r.contas.length} conta(s) e cartão(ões).`, ...r.avisos.map(a => '⚠️ ' + a)].join('\n'), !ok);
         } catch (e) {
+            document.getElementById('syncSelo').textContent = '⚠️ Não atualizou';
             syncMsg(e instanceof TypeError ? 'Sem conexão com o servidor. Confira a internet, o endereço e o ALLOWED_ORIGIN.' : e.message, true);
         } finally { sincronizando = false; btn.disabled = false; }
     }
@@ -935,8 +1085,8 @@
 
     function limpar() {
         if (!confirm('Apagar todos os dados importados?')) return;
-        const regras = state.regras;
-        state = estadoInicial(); state.regras = regras;
+        const { regras, limites } = state;
+        state = estadoInicial(); Object.assign(state, { regras, limites });
         reclassifica(); Store.save(); carregaManual(); refresh();
         syncSelo();
         status('Dados apagados.');
@@ -997,27 +1147,10 @@
     }
 
     // ====================== OCULTAR VALORES ======================
-    const SENSÍVEIS = ['cardSaldos','cardGastos','cardLancamentos','cardSmiles'];
-
     function aplicaOculto() {
+        document.body.classList.toggle('oculto', oculto);
         document.getElementById('olhoIcon').textContent = oculto ? '🙈' : '👁️';
-        document.getElementById('olhoTxt').textContent  = oculto ? 'Mostrar' : 'Ocultar';
-        // cobre números nos cards
-        SENSÍVEIS.forEach(id => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            if (oculto) {
-                if (!el.dataset.real) el.dataset.real = el.innerHTML;
-                el.innerHTML = '<span class="tracking-widest text-gray-600">••••••</span>';
-            } else if (el.dataset.real) {
-                el.innerHTML = el.dataset.real;
-                delete el.dataset.real;
-            }
-        });
-        // cobre valores na tabela
-        document.querySelectorAll('[data-valor]').forEach(td => {
-            td.textContent = oculto ? '••••••' : td.dataset.valor;
-        });
+        document.getElementById('olhoTxt').textContent = oculto ? 'Mostrar' : 'Ocultar';
     }
 
     function toggleOcultar() {
@@ -1038,6 +1171,15 @@
         carregaManual();
         refresh();
         document.getElementById('btnImportar').addEventListener('click', importar);
+        document.getElementById('syncSelo').addEventListener('click', () => {
+            if (document.getElementById('syncSelo').textContent.startsWith('⚠️')) document.getElementById('secSync').scrollIntoView({ behavior: 'smooth' });
+            sincronizar(true);
+        });
+        document.getElementById('buscaLanc').addEventListener('input', () => { qtdLista = 20; refresh(); });
+        document.getElementById('btnMaisLanc').addEventListener('click', () => { qtdLista += 50; refresh(); });
+        document.getElementById('btnEditarLimites').addEventListener('click', () => abreLimites(document.getElementById('limitesEditor').hidden));
+        document.getElementById('btnSalvarLimites').addEventListener('click', salvaLimites);
+        document.getElementById('btnSugerirLimites').addEventListener('click', sugereLimites);
         document.getElementById('btnSync').addEventListener('click', () => sincronizar(true));
         document.getElementById('btnSalvarSync').addEventListener('click', salvarSync);
         document.getElementById('tabelaLancamentos').addEventListener('change', trocaCategoria);
@@ -1047,7 +1189,7 @@
         document.getElementById('btnExportar').addEventListener('click', exportar);
         document.getElementById('inputBackup').addEventListener('change', importarBackup);
         document.getElementById('btnLimpar').addEventListener('click', limpar);
-        document.getElementById('filtroMes').addEventListener('change', refresh);
+        document.getElementById('filtroMes').addEventListener('change', () => { qtdLista = 20; refresh(); });
 
         // ocultar / mostrar
         document.getElementById('btnOcultar').addEventListener('click', toggleOcultar);
