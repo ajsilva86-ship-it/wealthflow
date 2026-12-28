@@ -59,9 +59,10 @@ export default {
 
     const contas = [], txns = [], avisos = [];
     for (const { banco, id } of itens) {
-      let lista;
+      let lista, lidoEm = null;
       try {
         const item = await chama('/items/' + encodeURIComponent(id), h);
+        lidoEm = item.lastUpdatedAt || null;
         if (item.status === 'LOGIN_ERROR') {
           avisos.push(`${banco}: autorização vencida. Reconecte na Pluggy.`);
           continue;
@@ -95,7 +96,20 @@ export default {
           avisos.push(`${banco} (${cartao ? 'cartão' : 'conta'}): leitura incompleta, ${e.message}.`);
         }
         txns.push(...daConta);
-        contas.push({ id: c.id, banco, cartao, saldo: Number(c.balance) || 0, completa });
+        const info = { id: c.id, banco, cartao, saldo: Number(c.balance) || 0, completa, lidoEm, nome: c.marketingName || c.name || banco };
+        if (cartao) {
+          const cd = c.creditData || {};
+          info.final = String(c.number || '').replace(/\D/g, '').slice(-4);
+          info.limite = cd.creditLimit ?? null;
+          info.disponivel = cd.availableCreditLimit ?? null;
+          // só faturas já fechadas aparecem aqui; a última marca o início da fatura aberta
+          try {
+            const hoje = new Date().toISOString().slice(0, 10);
+            const bills = (await chama('/bills?accountId=' + encodeURIComponent(c.id), h)).results || [];
+            info.ultimoFechamento = bills.map(b => (b.billClosingDate || '').slice(0, 10)).filter(d => d && d <= hoje).sort().pop() || null;
+          } catch (e) { /* sem faturas, o app só não mostra a estimativa */ }
+        }
+        contas.push(info);
       }
     }
     return json({ from, contas, txns, avisos });
