@@ -20,8 +20,9 @@
         main { padding-top: calc(env(safe-area-inset-top) + 1rem); }
         body.oculto .sens, body.oculto canvas { filter: blur(14px); }
         #tabelaLancamentos select { max-width: 11rem; }
+        #compFuturo summary { list-style: none; cursor: pointer; } #compFuturo summary::-webkit-details-marker { display: none; }
         [hidden] { display: none !important; }
-        input, #filtroMes, #impBanco { font-size: 16px !important; } /* evita o zoom do iPhone ao tocar */
+        input, #filtroMes, #impBanco, #compForm select { font-size: 16px !important; } /* evita o zoom do iPhone ao tocar */
     </style>
 </head>
 <body class="bg-gray-900 text-gray-100 font-sans antialiased">
@@ -116,6 +117,34 @@
                     <p class="text-xs text-gray-400 uppercase font-semibold">Saldo Smiles <span class="text-gray-600">(manual)</span></p>
                     <p id="cardSmiles" class="sens text-2xl font-bold mt-1 text-orange-400">0 <span class="text-xs font-normal">milhas</span></p>
                 </div>
+            </section>
+
+            <!-- COMPROMISSOS -->
+            <section id="secCompromissos" class="bg-gray-800 p-4 md:p-6 rounded-xl border border-gray-700">
+                <div class="flex items-center justify-between gap-3">
+                    <h3 class="text-base font-bold text-emerald-400">Compromissos</h3>
+                    <button id="btnNovoComp" class="text-sm text-emerald-400 py-2 px-3 rounded-lg border border-gray-700">Adicionar</button>
+                </div>
+                <form id="compForm" class="mt-3" hidden>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-gray-400">
+                        <label class="col-span-2">Nome<input id="cpNome" maxlength="40" placeholder="Prestação da casa" class="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-gray-100 outline-none focus:border-emerald-500"></label>
+                        <label>Tipo<select id="cpTipo" class="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-gray-100 outline-none focus:border-emerald-500"><option value="saida">Pagamento</option><option value="renda">Renda</option></select></label>
+                        <label>Valor<input id="cpValor" type="text" inputmode="decimal" placeholder="0,00" class="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-gray-100 outline-none focus:border-emerald-500"></label>
+                        <label>Dia<input id="cpDia" type="text" inputmode="numeric" placeholder="10" class="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-gray-100 outline-none focus:border-emerald-500"></label>
+                        <label>Repete<select id="cpRep" class="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-gray-100 outline-none focus:border-emerald-500"><option value="mes">Todo mês</option><option value="ano">Uma vez por ano</option><option value="uma">Só uma vez</option></select></label>
+                        <label><span id="cpIniLbl">A partir de</span><input id="cpIni" type="month" placeholder="2027-01" class="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-gray-100 outline-none focus:border-emerald-500"></label>
+                        <label id="cpFimBox">Última parcela (se houver)<input id="cpFim" type="month" placeholder="2030-12" class="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-gray-100 outline-none focus:border-emerald-500"></label>
+                        <label id="cpCatBox" class="col-span-2">Categoria<select id="cpCat" class="mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-gray-100 outline-none focus:border-emerald-500"></select></label>
+                    </div>
+                    <p id="cpMsg" class="text-sm text-red-400 mt-2" role="alert"></p>
+                    <div class="flex flex-wrap gap-2 mt-3">
+                        <button type="submit" class="bg-emerald-600 rounded-lg px-4 py-2.5 text-sm font-medium">Salvar</button>
+                        <button type="button" id="cpCancelar" class="border border-gray-700 rounded-lg px-4 py-2.5 text-sm">Cancelar</button>
+                        <button type="button" id="cpExcluir" class="text-red-400 rounded-lg px-4 py-2.5 text-sm" hidden>Excluir</button>
+                    </div>
+                </form>
+                <div id="compLista" class="mt-3 text-sm"></div>
+                <div id="compFuturo" class="mt-5 text-sm"></div>
             </section>
 
             <!-- LIMITES -->
@@ -712,6 +741,7 @@
             return kb - ka;
         });
         renderLista(ordenados);
+        renderCompromissos();
         renderLimites(kSel);
         renderContas();
     }
@@ -792,16 +822,216 @@
         montaCampos(media);
         msg.textContent = `Média de ${meses.length} mês(es) completo(s). Ajuste o que quiser reduzir e salve.`;
     }
+    function lerValor(v) {
+        v = String(v).trim();
+        if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); // 1.500 = mil e quinhentos
+        return Math.abs(normalizaValor(v));
+    }
     function salvaLimites() {
         const novos = {};
         document.querySelectorAll('[data-limite]').forEach(i => {
-            let v = i.value.trim();
-            if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); // 1.500 = mil e quinhentos
-            const n = Math.abs(normalizaValor(v));
+            const n = lerValor(i.value);
             if (n > 0) novos[i.dataset.limite] = n;
         });
         state.limites = novos;
         Store.save(); abreLimites(false); refresh();
+    }
+
+    // ====================== COMPROMISSOS ======================
+    const mesSeguinte = k => (k % 100 === 12) ? k + 89 : k + 1;
+    const somaMeses = (k, n) => { for (; n > 0; n--) k = mesSeguinte(k); for (; n < 0; n++) k = mesAnterior(k); return k; };
+    const diaVenc = (c, k) => { const y = Math.floor(k / 100), m = k % 100; return { y, m, d: Math.min(c.dia, new Date(y, m, 0).getDate()) }; };
+    const ativoEm = (c, k) => k >= c.ini && (c.rep === 'mes' ? (!c.fim || k <= c.fim) : c.rep === 'ano' ? k % 100 === c.ini % 100 : k === c.ini);
+    const chaveTxn = t => t.id || [t.banco, t.date.y, t.date.m, t.date.d, t.amount, t.memo].join('|');
+    const compromissos = () => state.compromissos || [];
+    let ligacoes = {}; // "id:mês" -> { t } (lançamento) ou { manual: true }
+
+    // Lançamentos que podem ser o pagamento de um compromisso naquele mês
+    function candidatos(c, k, usados, todos = false) {
+        const venc = diaNum(diaVenc(c, k)), nao = todos ? [] : (state.naoE || {})[c.id + ':' + k] || [], alvo = valorPrevisto(c, k);
+        return state.txns.filter(t => t.date && !t.interno && !usados.has(t) && (c.renda ? t.amount > 0 && !t.cartao : t.amount < 0)
+                && diaNum(t.date) >= venc - 10 && diaNum(t.date) <= venc + 15 && !nao.includes(chaveTxn(t)))
+            .map(t => ({ t, dif: Math.abs(Math.abs(t.amount) - alvo) / alvo })).sort((a, b) => a.dif - b.dif);
+    }
+
+    // O último valor pago vira a estimativa dos próximos meses
+    function valorPrevisto(c, k) {
+        let melhor = 0, valor = c.valor;
+        for (const [occ, l] of Object.entries(ligacoes)) {
+            const i = occ.lastIndexOf(':'), m = Number(occ.slice(i + 1));
+            if (occ.slice(0, i) === c.id && l.t && m < k && m > melhor && diaNum(l.t.date) > c.base) { melhor = m; valor = Math.abs(l.t.amount); }
+        }
+        return valor;
+    }
+
+    function ligaCompromissos() {
+        ligacoes = {};
+        const usados = new Set(), porChave = new Map(state.txns.filter(t => t.date).map(t => [chaveTxn(t), t]));
+        const agora = chaveMes(hojeDt()), ate = mesSeguinte(agora);
+        const liga = (c, k, t) => { usados.add(t); ligacoes[c.id + ':' + k] = { t }; t.interno = false; t.cat = c.renda ? 'Renda' : c.cat; };
+        // 1º o que você confirmou
+        compromissos().forEach(c => Object.entries(state.pagos || {}).forEach(([occ, v]) => {
+            const i = occ.lastIndexOf(':');
+            if (occ.slice(0, i) !== c.id) return;
+            const t = porChave.get(v);
+            if (v === 'manual') ligacoes[occ] = { manual: true };
+            else if (t && !usados.has(t)) liga(c, Number(occ.slice(i + 1)), t);
+        }));
+        // 2º o que o app já aprendeu a reconhecer, inclusive nos 12 meses anteriores
+        for (let k = somaMeses(agora, -12); k <= ate; k = mesSeguinte(k)) compromissos().forEach(c => {
+            if (!c.chave || ligacoes[c.id + ':' + k] || !(ativoEm(c, k) || (c.rep === 'mes' && k < c.ini))) return;
+            const x = candidatos(c, k, usados).find(x => x.dif <= 0.2 && normalizaMemo(x.t.memo) === c.chave);
+            if (x) liga(c, k, x.t);
+        });
+        return usados;
+    }
+
+    function totaisDoMes(k) {
+        const itens = compromissos().filter(c => ativoEm(c, k)).map(c => {
+            const l = ligacoes[c.id + ':' + k];
+            return { c, l, valor: l && l.t ? Math.abs(l.t.amount) : valorPrevisto(c, k) };
+        }).sort((a, b) => a.c.dia - b.c.dia);
+        const soma = f => itens.filter(f).reduce((s, x) => s + x.valor, 0);
+        return { itens, renda: soma(x => x.c.renda), saidas: soma(x => !x.c.renda), falta: soma(x => !x.c.renda && !x.l) };
+    }
+
+    let buscandoOcc = null;
+    function renderCompromissos() {
+        const lista = document.getElementById('compLista'), futuro = document.getElementById('compFuturo');
+        if (!compromissos().length) {
+            futuro.innerHTML = '';
+            lista.innerHTML = `<p class="text-gray-400">Cadastre o que se repete e veja quanto sobra em cada um dos próximos 12 meses.</p>
+                <div class="flex flex-wrap gap-2 mt-3">${Object.keys(MODELOS).map(m => `<button data-modelo="${m}" class="border border-gray-700 rounded-lg px-4 py-2.5">${m}</button>`).join('')}</div>`;
+            return;
+        }
+        const hoje = diaNum(hojeDt()), agora = chaveMes(hojeDt()), mes = totaisDoMes(agora);
+        const usados = new Set(Object.values(ligacoes).map(l => l.t).filter(Boolean));
+        const dm = d => String(d.d).padStart(2, '0') + '/' + String(d.m).padStart(2, '0');
+        // pendências do mês passado continuam visíveis por 15 dias
+        const atrasados = totaisDoMes(mesAnterior(agora)).itens.filter(x => !x.l && hoje - diaNum(diaVenc(x.c, mesAnterior(agora))) <= 15).map(x => ({ ...x, k: mesAnterior(agora) }));
+        const linhas = atrasados.concat(mes.itens.map(x => ({ ...x, k: agora }))).map(({ c, l, valor, k }) => {
+            const occ = c.id + ':' + k, venc = diaVenc(c, k), dif = diaNum(venc) - hoje;
+            let info, cor = 'text-gray-400', acoes = '';
+            const botao = (acao, txt, extra = '') => `<button data-acao="${acao}" data-occ="${esc(occ)}" ${extra} class="text-xs border border-gray-700 rounded-lg px-3 py-2">${txt}</button>`;
+            if (l) {
+                info = (c.renda ? 'Recebido' : 'Pago') + (l.t ? ' em ' + dm(l.t.date) : ', marcado por você'); cor = 'text-emerald-400';
+                acoes = botao('desfazer', 'Desfazer');
+            } else {
+                if (dif < 0) { info = c.renda ? `Previsto para ${dm(venc)}, ainda não encontrado` : `Venceu em ${dm(venc)}, pagamento não encontrado`; cor = 'text-amber-400'; }
+                else info = (c.renda ? 'Previsto para ' : 'Vence ') + (dif === 0 ? 'hoje' : dif === 1 ? 'amanhã' : (c.renda ? '' : 'em ') + dm(venc));
+                const cand = candidatos(c, k, usados, buscandoOcc === occ), sug = cand[0];
+                if (buscandoOcc === occ) {
+                    acoes = `<div class="w-full space-y-2"><p class="text-xs text-gray-400">${cand.length ? 'Qual destes é o lançamento?' : 'Nenhum lançamento perto do vencimento.'}</p>` +
+                        cand.slice(0, 8).map(x => `<button data-acao="sim" data-occ="${esc(occ)}" data-txn="${esc(chaveTxn(x.t))}" class="w-full flex justify-between gap-3 text-left text-xs border border-gray-700 rounded-lg px-3 py-2.5"><span class="min-w-0 break-words">${dm(x.t.date)} ${esc(x.t.memo.slice(0, 40))}</span><span class="sens whitespace-nowrap">${brl.format(Math.abs(x.t.amount))}</span></button>`).join('') +
+                        botao('fechar', 'Fechar') + '</div>';
+                } else if (sug && sug.dif <= 0.1) {
+                    acoes = `<p class="w-full text-xs text-gray-300">É este? ${dm(sug.t.date)} ${esc(sug.t.memo.slice(0, 40))}, <span class="sens">${brl.format(Math.abs(sug.t.amount))}</span></p>` +
+                        botao('sim', 'Sim', `data-txn="${esc(chaveTxn(sug.t))}"`) + botao('nao', 'Não', `data-txn="${esc(chaveTxn(sug.t))}"`);
+                } else acoes = botao('manual', c.renda ? 'Já recebi' : 'Já paguei') + (dif <= 10 ? botao('buscar', 'Procurar no extrato') : '');
+            }
+            return `<div class="py-3 border-b border-gray-700">
+                <button data-acao="editar" data-id="${esc(c.id)}" class="w-full flex justify-between gap-3 text-left"><span class="font-medium min-w-0 break-words">${esc(c.nome)}</span><span class="sens whitespace-nowrap ${c.renda ? 'text-emerald-400' : ''}">${brl.format(valor)}</span></button>
+                <p class="text-xs mt-0.5 ${cor}">${info}</p>
+                <div class="flex flex-wrap gap-2 mt-2">${acoes}</div>
+            </div>`;
+        }).join('');
+        const nomeMes = rotuloMes(agora);
+        lista.innerHTML = `<p class="text-gray-300">${mes.falta ? `Falta pagar em ${nomeMes}: <span class="sens font-bold text-gray-100">${brl.format(mes.falta)}</span>` : mes.saidas ? `Tudo pago em ${nomeMes}.` : `Nenhum pagamento em ${nomeMes}.`}</p>${linhas}
+            <p class="text-xs text-gray-400 mt-2">Toque no nome para editar.</p>`;
+
+        const temRenda = compromissos().some(c => c.renda);
+        let k = agora, html = '';
+        for (let i = 0; i < 12; i++, k = mesSeguinte(k)) {
+            const t = totaisDoMes(k), livre = t.renda - t.saidas;
+            html += `<details class="border-b border-gray-700"><summary class="flex justify-between gap-3 py-3"><span>${rotuloMes(k)}</span><span class="sens whitespace-nowrap font-medium ${!temRenda ? '' : livre < 0 ? 'text-red-400' : 'text-emerald-400'}">${brl.format(temRenda ? livre : t.saidas)}</span></summary>
+                <div class="pb-3 space-y-1.5 text-xs text-gray-300">${t.itens.map(x => `<div class="flex justify-between gap-3"><span>${esc(x.c.nome)}${x.c.fim === k ? ' <span class="text-emerald-400">última parcela</span>' : ''}</span><span class="sens whitespace-nowrap">${x.c.renda ? '+' : '−'} ${brl.format(x.valor)}</span></div>`).join('') || 'Nada previsto.'}</div></details>`;
+        }
+        futuro.innerHTML = `<h4 class="font-bold text-gray-100">Próximos 12 meses</h4>
+            <p class="text-xs text-gray-400 mt-1 mb-1">${temRenda ? 'O que sobra da renda depois dos compromissos. Cartão e gastos do dia a dia ainda saem daqui.' : 'Total dos compromissos. Adicione sua renda para ver quanto sobra.'} Toque no mês para abrir.</p>${html}`;
+    }
+
+    const MODELOS = { 'Casa': { cat: 'Moradia/Contas' }, 'Carro': { cat: 'Transporte' }, 'Escola': { cat: 'Educação' }, 'Salário': { renda: true } };
+    const paraMes = k => k ? `${Math.floor(k / 100)}-${String(k % 100).padStart(2, '0')}` : '';
+    const lerMes = v => { const m = /^(\d{4})-(\d{2})$/.exec(v.trim()); return m && m[2] >= 1 && m[2] <= 12 ? m[1] * 100 + Number(m[2]) : null; };
+    const el = id => document.getElementById(id);
+    let editandoId = null;
+
+    function ajustaForm() {
+        el('cpCatBox').hidden = el('cpTipo').value === 'renda';
+        el('cpFimBox').hidden = el('cpRep').value !== 'mes';
+        el('cpIniLbl').textContent = el('cpRep').value === 'mes' ? 'A partir de' : 'Mês';
+    }
+    function abreForm(c = {}, id = null) {
+        editandoId = id;
+        el('cpCat').innerHTML = Object.keys(CAT_CORES).filter(x => !NEUTRAS.has(x) && x !== 'Renda').map(x => `<option>${x}</option>`).join('');
+        el('cpNome').value = c.nome || '';
+        el('cpTipo').value = c.renda ? 'renda' : 'saida';
+        el('cpValor').value = c.valor ? c.valor.toFixed(2).replace('.', ',') : '';
+        el('cpDia').value = c.dia || '';
+        el('cpRep').value = c.rep || 'mes';
+        el('cpIni').value = paraMes(c.ini || chaveMes(hojeDt()));
+        el('cpFim').value = paraMes(c.fim);
+        el('cpCat').value = c.cat || 'Outros';
+        el('cpMsg').textContent = '';
+        el('cpExcluir').hidden = !id;
+        ajustaForm();
+        el('compForm').hidden = false;
+        el('secCompromissos').scrollIntoView({ behavior: 'smooth' });
+    }
+    function salvaForm(e) {
+        e.preventDefault();
+        const rep = el('cpRep').value, renda = el('cpTipo').value === 'renda';
+        const novo = { nome: el('cpNome').value.trim(), valor: lerValor(el('cpValor').value), dia: Number(el('cpDia').value), rep, renda, ini: lerMes(el('cpIni').value), fim: rep === 'mes' ? lerMes(el('cpFim').value) : null, cat: el('cpCat').value };
+        const erro = !novo.nome ? 'Dê um nome ao compromisso.' : !novo.valor ? 'Informe o valor.'
+            : !(Number.isInteger(novo.dia) && novo.dia >= 1 && novo.dia <= 31) ? 'Informe um dia de 1 a 31.'
+            : !novo.ini ? 'Informe o mês inicial.' : (rep === 'mes' && el('cpFim').value && !novo.fim) ? 'Informe a última parcela como ano e mês.'
+            : novo.fim && novo.fim < novo.ini ? 'A última parcela não pode ser antes do início.' : '';
+        if (erro) { el('cpMsg').textContent = erro; return; }
+        const velho = compromissos().find(c => c.id === editandoId);
+        // valor digitado agora vale até o próximo pagamento encontrado
+        if (velho) {
+            const mudou = Math.abs(valorPrevisto(velho, 999912) - novo.valor) > 0.004;
+            if (velho.renda !== novo.renda) velho.chave = null;
+            Object.assign(velho, novo);
+            if (mudou) velho.base = diaNum(hojeDt());
+        } else state.compromissos = compromissos().concat({ id: Date.now().toString(36), chave: null, base: diaNum(hojeDt()), ...novo });
+        fechaForm(); gravaComp();
+    }
+    function fechaForm() { el('compForm').hidden = true; editandoId = null; }
+    function gravaComp() { reclassifica(); Store.save(); refresh(); }
+
+    function cliqueComp(e) {
+        const m = e.target.closest('[data-modelo]');
+        if (m) return abreForm({ nome: m.dataset.modelo, ...MODELOS[m.dataset.modelo] });
+        const b = e.target.closest('[data-acao]');
+        if (!b) return;
+        const { acao, occ, txn } = b.dataset, id = b.dataset.id || (occ && occ.slice(0, occ.lastIndexOf(':')));
+        const c = compromissos().find(x => x.id === id);
+        if (!c) return;
+        if (acao === 'editar') return abreForm({ ...c, valor: valorPrevisto(c, 999912) }, c.id);
+        if (acao === 'buscar' || acao === 'fechar') { buscandoOcc = acao === 'buscar' ? occ : null; return renderCompromissos(); }
+        state.pagos = state.pagos || {}; state.naoE = state.naoE || {};
+        const recusa = x => { (state.naoE[occ] = state.naoE[occ] || []).push(x); };
+        if (acao === 'manual') state.pagos[occ] = 'manual';
+        if (acao === 'nao') recusa(txn);
+        if (acao === 'sim') {
+            state.pagos[occ] = txn;
+            const t = state.txns.find(t => t.date && chaveTxn(t) === txn);
+            if (t) c.chave = normalizaMemo(t.memo) || null;
+        }
+        if (acao === 'desfazer') {
+            if (ligacoes[occ] && ligacoes[occ].t) recusa(chaveTxn(ligacoes[occ].t));
+            delete state.pagos[occ];
+        }
+        buscandoOcc = null;
+        gravaComp();
+    }
+    function excluiComp() {
+        const c = compromissos().find(x => x.id === editandoId);
+        if (!c || !confirm(`Excluir "${c.nome}"? Os lançamentos continuam no app.`)) return;
+        state.compromissos = compromissos().filter(x => x !== c);
+        [state.pagos, state.naoE].forEach(o => o && Object.keys(o).forEach(k => { if (k.startsWith(c.id + ':')) delete o[k]; }));
+        fechaForm(); gravaComp();
     }
 
     // ====================== CONTAS E CARTÕES ======================
@@ -872,6 +1102,7 @@
                 txns.forEach(t => { t.banco = banco; t.cat = categoriaDe(t); });
                 const novos = somenteNovos(txns);
                 state.txns = state.txns.concat(novos);
+                reclassifica();
 
                 let saldoFinal;
                 if (saldoManual !== '') saldoFinal = parseFloat(saldoManual);
@@ -976,6 +1207,7 @@
             if (p) { usados.add(p); t.interno = true; t.cat = 'Movimentação interna'; }
             else if (/credit card payment/i.test(t.catBanco || '') && !(state.regras || {})[normalizaMemo(t.memo)]) t.cat = 'Transferências';
         });
+        ligaCompromissos();
     }
 
     async function sincronizar(forcar = false) {
@@ -1031,6 +1263,7 @@
         const k = normalizaMemo(sel.dataset.memo);
         if (!k) return;
         (state.regras = state.regras || {})[k] = sel.value;
+        compromissos().forEach(c => { if (c.chave === k && !c.renda && !NEUTRAS.has(sel.value)) c.cat = sel.value; });
         reclassifica(); Store.save(); refresh();
     }
 
@@ -1085,8 +1318,8 @@
 
     function limpar() {
         if (!confirm('Apagar todos os dados importados?')) return;
-        const { regras, limites } = state;
-        state = estadoInicial(); Object.assign(state, { regras, limites });
+        const { regras, limites, compromissos } = state;
+        state = estadoInicial(); Object.assign(state, { regras, limites, compromissos });
         reclassifica(); Store.save(); carregaManual(); refresh();
         syncSelo();
         status('Dados apagados.');
@@ -1177,6 +1410,13 @@
         });
         document.getElementById('buscaLanc').addEventListener('input', () => { qtdLista = 20; refresh(); });
         document.getElementById('btnMaisLanc').addEventListener('click', () => { qtdLista += 50; refresh(); });
+        el('btnNovoComp').addEventListener('click', () => abreForm());
+        el('compForm').addEventListener('submit', salvaForm);
+        el('cpCancelar').addEventListener('click', fechaForm);
+        el('cpExcluir').addEventListener('click', excluiComp);
+        el('cpTipo').addEventListener('change', ajustaForm);
+        el('cpRep').addEventListener('change', ajustaForm);
+        el('compLista').addEventListener('click', cliqueComp);
         document.getElementById('btnEditarLimites').addEventListener('click', () => abreLimites(document.getElementById('limitesEditor').hidden));
         document.getElementById('btnSalvarLimites').addEventListener('click', salvaLimites);
         document.getElementById('btnSugerirLimites').addEventListener('click', sugereLimites);
