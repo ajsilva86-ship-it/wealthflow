@@ -750,6 +750,21 @@
     let qtdLista = 20;
     const semAcento = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+    function linhaLanc(t) {
+        const cat = t.cat || categoriza(t.memo);
+        const cor = !contaNoTotal(t) ? 'text-gray-400' : t.amount < 0 ? 'text-red-400' : 'text-emerald-400';
+        return `<div class="py-3 border-b border-gray-700">
+            <div class="flex justify-between gap-3">
+                <span class="text-sm text-gray-100 min-w-0 break-words">${esc((t.memo || '').slice(0, 60))}</span>
+                <span class="sens text-sm font-medium whitespace-nowrap ${cor}">${brl.format(t.amount)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 mt-1.5">
+                <span class="text-xs text-gray-400">${fmtData(t.date)}, ${esc(t.banco)}${t.cartao ? ' cartão' : ''}</span>
+                <select data-memo="${esc(t.memo)}" aria-label="Categoria" class="text-xs px-2 py-1.5 rounded-lg outline-none bg-gray-900 border border-gray-700" style="color:${cat === 'Movimentação interna' ? '#94A3B8' : CAT_CORES[cat] || '#94A3B8'}">${Object.keys(CAT_CORES).map(c => `<option${c === cat ? ' selected' : ''}>${c}</option>`).join('')}</select>
+            </div>
+        </div>`;
+    }
+
     function renderLista(ordenados) {
         const busca = semAcento(document.getElementById('buscaLanc').value.trim());
         const achados = busca ? ordenados.filter(t => semAcento(`${t.memo} ${t.cat} ${t.banco}`).includes(busca)) : ordenados;
@@ -758,20 +773,7 @@
         btn.textContent = `Mostrar mais (${achados.length - qtdLista} restantes)`;
         document.getElementById('tabelaLancamentos').innerHTML = !achados.length
             ? `<p class="py-6 text-center text-gray-400 text-sm">${busca ? 'Nada encontrado neste período.' : 'Nenhum lançamento neste período.'}</p>`
-            : achados.slice(0, qtdLista).map(t => {
-                const cat = t.cat || categoriza(t.memo);
-                const cor = !contaNoTotal(t) ? 'text-gray-400' : t.amount < 0 ? 'text-red-400' : 'text-emerald-400';
-                return `<div class="py-3 border-b border-gray-700">
-                    <div class="flex justify-between gap-3">
-                        <span class="text-sm text-gray-100 min-w-0 break-words">${esc((t.memo || '').slice(0, 60))}</span>
-                        <span class="sens text-sm font-medium whitespace-nowrap ${cor}">${brl.format(t.amount)}</span>
-                    </div>
-                    <div class="flex items-center justify-between gap-3 mt-1.5">
-                        <span class="text-xs text-gray-400">${fmtData(t.date)}, ${esc(t.banco)}${t.cartao ? ' cartão' : ''}</span>
-                        <select data-memo="${esc(t.memo)}" aria-label="Categoria" class="text-xs px-2 py-1.5 rounded-lg outline-none bg-gray-900 border border-gray-700" style="color:${cat === 'Movimentação interna' ? '#94A3B8' : CAT_CORES[cat] || '#94A3B8'}">${Object.keys(CAT_CORES).map(c => `<option${c === cat ? ' selected' : ''}>${c}</option>`).join('')}</select>
-                    </div>
-                </div>`;
-            }).join('');
+            : achados.slice(0, qtdLista).map(linhaLanc).join('');
     }
 
     // ====================== LIMITES ======================
@@ -779,6 +781,7 @@
     const hojeDt = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }; };
     const gastosDoMes = k => gastosPorCategoria(state.txns.filter(t => t.date && chaveMes(t.date) === k));
 
+    let catAberta = null, qtdCat = 15;
     function renderLimites(kSel) {
         const atual = chaveMes(hojeDt());
         const k = kSel || atual;
@@ -792,10 +795,19 @@
                 const cor = gasto > lim ? '#EF4444' : pct >= 80 ? '#F59E0B' : '#10B981';
                 const txt = gasto > lim ? `Passou ${brl.format(gasto - lim)} do limite`
                     : `${k === atual ? 'Ainda pode gastar' : 'Sobraram'} ${brl.format(lim - gasto)}`;
+                const aberta = cat === catAberta;
+                let detalhe = '';
+                if (aberta) {
+                    const ts = state.txns.filter(t => t.date && chaveMes(t.date) === k && t.amount < 0 && contaNoTotal(t) && t.cat === cat).sort((a, b) => a.amount - b.amount);
+                    detalhe = `<div class="mt-2 pl-3 border-l-2 border-gray-700">${ts.length ? `<p class="text-xs text-gray-400">${ts.length} lançamento(s), do maior para o menor. Se a categoria estiver errada, troque aqui.</p>` + ts.slice(0, qtdCat).map(linhaLanc).join('') : '<p class="text-xs text-gray-400 py-2">Nenhum gasto nesta categoria no mês.</p>'}
+                        ${ts.length > qtdCat ? `<button data-mais-cat class="w-full mt-3 border border-gray-700 rounded-lg p-2.5 text-sm">Mostrar mais (${ts.length - qtdCat} restantes)</button>` : ''}</div>`;
+                }
                 return `<div>
-                    <div class="flex justify-between gap-3"><span class="font-medium">${cat}</span><span class="sens text-gray-300 whitespace-nowrap">${brl.format(gasto)} de ${brl.format(lim)}</span></div>
+                    <button data-cat="${esc(cat)}" aria-expanded="${aberta}" class="block w-full text-left">
+                    <div class="flex justify-between gap-3"><span class="font-medium">${aberta ? '▾' : '▸'} ${cat}</span><span class="sens text-gray-300 whitespace-nowrap">${brl.format(gasto)} de ${brl.format(lim)}</span></div>
                     <div class="h-2 bg-gray-900 rounded-full mt-1.5 overflow-hidden" role="img" aria-label="${pct}% do limite"><div class="h-full rounded-full" style="width:${Math.min(pct, 100)}%;background:${cor}"></div></div>
                     <p class="text-xs mt-1" style="color:${pct >= 80 ? (gasto > lim ? '#F87171' : '#FBBF24') : '#9CA3AF'}"><span class="sens">${txt}</span> (${pct}%)</p>
+                    </button>${detalhe}
                 </div>`;
             }).join('');
     }
@@ -1417,6 +1429,15 @@
         el('cpTipo').addEventListener('change', ajustaForm);
         el('cpRep').addEventListener('change', ajustaForm);
         el('compLista').addEventListener('click', cliqueComp);
+        el('limitesLista').addEventListener('click', e => {
+            const b = e.target.closest('[data-cat]');
+            if (b) { catAberta = catAberta === b.dataset.cat ? null : b.dataset.cat; qtdCat = 15; }
+            else if (e.target.closest('[data-mais-cat]')) qtdCat += 50;
+            else return;
+            const v = el('filtroMes').value;
+            renderLimites(v === 'todos' ? null : parseInt(v, 10));
+        });
+        el('limitesLista').addEventListener('change', trocaCategoria);
         document.getElementById('btnEditarLimites').addEventListener('click', () => abreLimites(document.getElementById('limitesEditor').hidden));
         document.getElementById('btnSalvarLimites').addEventListener('click', salvaLimites);
         document.getElementById('btnSugerirLimites').addEventListener('click', sugereLimites);
